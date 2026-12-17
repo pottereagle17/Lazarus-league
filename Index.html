@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lazarus League Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --navy: #0B3C6D;
+      --navy-dark: #072647;
+      --red: #C8102E;
+      --magenta: #E10E49;
+      --gold: #F59E0B;
+      --bg: #F1F5F9;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 48px; line-height: 1.4; }
+
+    .header {
+      background: linear-gradient(160deg, var(--navy) 60%, var(--red) 100%);
+      color: #fff;
+      padding: 24px 16px 26px;
+      text-align: center;
+      border-bottom: 5px solid var(--magenta);
+      box-shadow: 0 4px 14px rgba(11, 60, 109, 0.3);
+    }
+    .shield-emblem {
+      width: 66px; height: 66px; margin: 0 auto 12px; border-radius: 16px;
+      background: #fff; color: var(--navy); border: 3px solid var(--magenta);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 900; box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+    }
+    .header-stars { letter-spacing: 6px; font-size: 12px; opacity: 0.9; margin-bottom: 6px; }
+    .header h1 { font-size: 25px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }
+    .header p { font-size: 13px; opacity: 0.9; margin-top: 4px; }
+    .badge {
+      display: inline-block; margin-top: 10px; background: rgba(255,255,255,0.2);
+      padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+
+    .tabs {
+      display: flex; gap: 10px; padding: 12px 14px; background: var(--card);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20;
+      overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 0 0 auto; padding: 11px 18px; border: 1.5px solid var(--border);
+      border-radius: 999px; background: var(--bg); font-size: 13px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted);
+      cursor: pointer; white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    .container { max-width: 760px; margin: 0 auto; padding: 16px 14px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    #status { text-align: center; padding: 16px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    .error-box { background: #FEE2E2; color: #991B1B; padding: 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; margin-bottom: 14px; text-align: left; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+    .kpi-card {
+      background: var(--card); border-radius: 14px; padding: 15px;
+      border-left: 4px solid var(--navy); box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    .kpi-card.accent { border-left-color: var(--magenta); }
+    .kpi-card.gold { border-left-color: var(--gold); }
+    .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 800; }
+    .kpi-value { font-size: 18px; font-weight: 900; color: var(--navy-dark); margin-top: 4px; word-break: break-word; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .card {
+      background: var(--card); border-radius: 14px; padding: 16px;
+      margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    .card h2 {
+      font-size: 15px; font-weight: 800; color: var(--navy);
+      margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
+    }
+
+    .standing-row { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+    .standing-row:last-child { border-bottom: none; }
+    .rank { width: 26px; font-size: 13px; font-weight: 900; color: var(--navy); }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%; background: var(--navy); color: #fff;
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px;
+      overflow: hidden; flex-shrink: 0;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .team-info { flex: 1; min-width: 0; }
+    .team-name { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .owner-name { font-size: 12px; color: var(--muted); }
+    .stats { text-align: right; flex-shrink: 0; }
+    .record { font-size: 14px; font-weight: 900; color: var(--red); }
+    .pts { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .obscure-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .stat-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 13px 14px; background: var(--bg); border-radius: 12px; border-left: 4px solid var(--navy);
+    }
+    .stat-row.hot { border-left-color: var(--magenta); }
+    .stat-title { font-size: 13px; font-weight: 800; color: var(--navy-dark); }
+    .stat-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .stat-right { text-align: right; flex-shrink: 0; }
+    .stat-val { font-size: 14px; font-weight: 900; color: var(--red); }
+    .stat-who { font-size: 11px; font-weight: 700; color: var(--text); margin-top: 2px; }
+
+    .awards-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 520px) { .awards-grid { grid-template-columns: repeat(2, 1fr); } }
+    .award-card {
+      background: var(--bg); border-radius: 12px; padding: 14px;
+      border-left: 4px solid var(--navy); display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .award-card:nth-child(even) { border-left-color: var(--magenta); }
+    .award-title { font-size: 13px; font-weight: 800; color: var(--navy-dark); line-height: 1.3; }
+    .award-winner {
+      display: inline-block; background: var(--navy); color: #fff; font-size: 12px;
+      font-weight: 800; padding: 5px 12px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+    }
+    .award-card:nth-child(even) .award-winner { background: var(--magenta); }
+
+    .challenge-item {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 12px 0; border-bottom: 1px solid var(--border); gap: 12px;
+    }
+    .challenge-item:last-child { border-bottom: none; }
+    .ch-name { font-size: 13px; font-weight: 800; color: var(--navy); }
+    .ch-note { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+    .ch-right { text-align: right; flex-shrink: 0; }
+    .ch-winner { font-size: 13px; font-weight: 800; color: var(--text); }
+    .ch-prize {
+      display: inline-block; margin-top: 4px; background: #DCFCE7; color: #166534;
+      padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+    }
+    .ch-bonus { background: #FEF3C7; color: #92400E; }
+
+    .payout-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .payout-row:last-child { border-bottom: none; }
+    .payout-money { font-weight: 900; color: #166534; }
+
+    .matchup-card { background: var(--bg); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--border); }
+    .matchup-team { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; gap: 10px; }
+    .matchup-team.winner { font-weight: 900; color: var(--navy); }
+    .matchup-vs { font-size: 10px; color: var(--muted); text-align: center; font-weight: 800; margin: 2px 0; }
+
+    .refresh-btn {
+      display: block; width: 100%; padding: 14px; background: var(--navy); color: #fff;
+      border: none; border-radius: 12px; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 8px;
+    }
+    .refresh-btn:active { background: var(--red); }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <div class="shield-emblem">LL</div>
+    <div class="header-stars">★ ★ ★ ★</div>
+    <h1 id="league-name">Lazarus League</h1>
+    <p id="league-sub">League ID: 1367479965343301632</p>
+    <div class="badge" id="week-badge">Ready</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="overview">Overview</button>
+    <button class="tab-btn" data-tab="standings">Standings</button>
+    <button class="tab-btn" data-tab="awards">Awards</button>
+    <button class="tab-btn" data-tab="obscure">Obscure Stats</button>
+    <button class="tab-btn" data-tab="challenges">Challenges</button>
+    <button class="tab-btn" data-tab="matchups">Matchups</button>
+  </nav>
+
+  <main class="container">
+    <div id="status">Starting up...</div>
+
+    <section id="overview" class="panel active">
+      <div class="kpi-grid" id="kpi-grid" style="display:none;">
+        <div class="kpi-card">
+          <div class="kpi-label">1st Place</div>
+          <div class="kpi-value" id="kpi-leader">—</div>
+          <div class="kpi-sub" id="kpi-leader-rec">—</div>
+        </div>
+        <div class="kpi-card accent">
+          <div class="kpi-label">Points Leader</div>
+          <div class="kpi-value" id="kpi-top-scorer">—</div>
+          <div class="kpi-sub" id="kpi-top-pts">—</div>
+        </div>
+        <div class="kpi-card gold">
+          <div class="kpi-label">Challenge Pot King</div>
+          <div class="kpi-value">Tim</div>
+          <div class="kpi-sub">£40 total (3 wins + £16 bonus)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total League Pts</div>
+          <div class="kpi-value" id="kpi-total-pts">—</div>
+          <div class="kpi-sub" id="kpi-teams">—</div>
+        </div>
+      </div>
+
+      <div class="card" id="chart-card" style="display:none;">
+        <h2>Points For vs. Points Against</h2>
+        <canvas id="pointsChart" height="230"></canvas>
+      </div>
+
+      <button class="refresh-btn" onclick="loadLeague()">↻ Refresh Live Sleeper Data</button>
+    </section>
+
+    <section id="standings" class="panel">
+      <div class="card">
+        <h2>League Standings</h2>
+        <div id="standings-list"><p style="font-size:12px;color:var(--muted);">Waiting for Sleeper standings...</p></div>
+      </div>
+    </section>
+
+    <section id="awards" class="panel">
+      <div class="card">
+        <h2>🏆 End-of-Season League Awards</h2>
+        <div class="awards-grid" id="awards-list"></div>
+      </div>
+    </section>
+
+    <section id="obscure" class="panel">
+      <div class="card">
+        <h2>Obscure & Deep League Awards</h2>
+        <div class="obscure-grid" id="obscure-list">
+          <p style="font-size:12px;color:var(--muted);">Waiting for Sleeper matchup history...</p>
+        </div>
+      </div>
+      <div class="card" id="luck-card" style="display:none;">
+        <h2>Luck Index (Actual Wins vs. All-Play Wins)</h2>
+        <canvas id="luckChart" height="230"></canvas>
+      </div>
+    </section>
+
+    <section id="challenges" class="panel">
+      <div class="card">
+        <h2>Challenge Payout Leaderboard (£120 Total)</h2>
+        <div id="payout-list"></div>
+      </div>
+      <div class="card">
+        <h2>13 Final Week Challenges (Commish Wrap-Up)</h2>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">No more challenges as we enter the playoffs. Congrats to all winners!</p>
+        <div id="challenges-list"></div>
+      </div>
+    </section>
+
+    <section id="matchups" class="panel">
+      <div class="card">
+        <h2 id="matchups-title">Current Week Matchups</h2>
+        <div id="matchups-list"><p style="font-size:12px;color:var(--muted);">Waiting for Sleeper matchups...</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const LEAGUE_ID = "1367479965343301632";
+    const BASE_URL = "https://api.sleeper.app/v1";
+    let pointsChartInst = null;
+    let luckChartInst = null;
+
+    const REAL_NAME_MAP = {
+      "philadelphia bagels": "Smithy",
+      "stoke nfl": "Mozz",
+      "als bitches": "Mozz",
+      "njigba": "Ash",
+      "piss missiles": "Tim",
+      "bryce young": "Callum",
+      "coreymeir": "Corey Meir",
+      "code brown": "Tainton",
+      "cheesehead": "Powell / Nick",
+      "hampton": "Jon",
+      "wolf of waiver street": "Al",
+      "purple reign": "Craig",
+      "jefferson airplane": "Dan James"
+    };
+
+    function getRealName(teamName, displayName) {
+      const lowerTeam = (teamName || "").toLowerCase();
+      const lowerUser = (displayName || "").toLowerCase();
+      for (const [key, real] of Object.entries(REAL_NAME_MAP)) {
+        if (lowerTeam.includes(key) || lowerUser.includes(key)) return real;
+      }
+      return displayName || teamName;
+    }
+
+    const JOKEY_AWARDS = [
+      { title: "Missing Person Award", winner: "Nick" },
+      { title: "Most Bites", winner: "Craig" },
+      { title: "Worst Trade Offers", winner: "Jon" },
+      { title: "Worst General Manager", winner: "Al" },
+      { title: "Most C Bombs", winner: "Tainton" },
+      { title: "Most Points Lost to VAR Badge Checking", winner: "Cal" },
+      { title: "Luckiest Manager of the Year", winner: "Smithy" },
+      { title: "Best Model / Worst Car on Draft Day", winner: "DJ" },
+      { title: "Miss Pissile Award", winner: "Tim" },
+      { title: "AFC Pissed Award", winner: "Mozz" },
+      { title: "No Idea What I'm Doing But I'm in the Playoffs Award", winner: "Corey" },
+      { title: "Worst Waiver Economy", winner: "Ash" }
+    ];
+
+    const CHALLENGES = [
+      { title: "Blackjack Challenge", winner: "Tim", prize: 8, note: "Won with Jonathan Taylor" },
+      { title: "Lucky Sevens Challenge", winner: "Corey Meir", prize: 8, note: "Won with 4" },
+      { title: "The Pick Is In", winner: "Tim", prize: 8, note: "Spot-on Boswell pick of 11" },
+      { title: "Lazarus Week", winner: "Tim", prize: 8, note: "Josh Allen with 42.14 pts" },
+      { title: "Ground Zero", winner: "Smithy", prize: 8, note: "Bears pts. Jon & Craig tied on 0; Smithy won tiebreaker (-0.10)" },
+      { title: "Perfect Pairs", winner: "Callum", prize: 8, note: "Two 8.20 scorers (next nearest 6). Beat Jon's two 2.7s (next 0.4) by 0.10" },
+      { title: "12345 Challenge", winner: "Tainton", prize: 8, note: "Score of 120.34" },
+      { title: "Too Close to Call Week", winner: "Nick", prize: 8, note: "Narrowest finish of the week" },
+      { title: "Wasted Talent (Controversial!)", winner: "Ash", prize: 8, note: "Most points left behind" },
+      { title: "Biggest Blow Out", winner: "Mozz", prize: 8, note: "Dominant weekly margin" },
+      { title: "Show Me Your TD's", winner: "Mozz", prize: 8, note: "12 touchdowns scored" },
+      { title: "Yards Challenge", winner: "Mozz", prize: 8, note: "1,037 total yards" },
+      { title: "Consistency Week", winner: "Tainton", prize: 8, note: "1.98 difference" },
+      { title: "Most Wins Tiebreaker Bonus", winner: "Tim", prize: 16, bonus: true, note: "Tied Mozz at 3 wins; won tiebreaker on 3 prior in-season challenges" }
+    ];
+
+    function renderAwards() {
+      document.getElementById('awards-list').innerHTML = JOKEY_AWARDS.map(a => `
+        <div class="award-card">
+          <div class="award-title">${a.title}</div>
+          <div class="award-winner">${a.winner}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderChallenges() {
+      document.getElementById('challenges-list').innerHTML = CHALLENGES.map(c => `
+        <div class="challenge-item">
+          <div>
+            <div class="ch-name">${c.title}</div>
+            <div class="ch-note">${c.note}</div>
+          </div>
+          <div class="ch-right">
+            <div class="ch-winner">${c.winner}</div>
+            <div class="ch-prize ${c.bonus ? 'ch-bonus' : ''}">£${c.prize}</div>
+          </div>
+        </div>
+      `).join('');
+
+      const totals = {};
+      CHALLENGES.forEach(c => { totals[c.winner] = (totals[c.winner] || 0) + c.prize; });
+      const sorted = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+      document.getElementById('payout-list').innerHTML = sorted.map(([name, amt], idx) => `
+        <div class="payout-row">
+          <span><strong>#${idx + 1}</strong> ${name}</span>
+          <span class="payout-money">£${amt}</span>
+        </div>
+      `).join('');
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+        btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+    });
+
+    async function fetchJSON(url, timeoutMs = 10000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (err) {
+        if (err.name === 'AbortError') throw new Error(`Timed out after ${timeoutMs / 1000}s`);
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function getPts(val, dec) {
+      return Number(((val || 0) + (dec || 0) / 100).toFixed(2));
+    }
+
+    function safeChart(canvasId, existing, config) {
+      try {
+        if (typeof Chart === "undefined") return null;
+        if (existing) existing.destroy();
+        return new Chart(document.getElementById(canvasId), config);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function loadLeague() {
+      const statusEl = document.getElementById('status');
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'Step 1/3: Checking NFL state & league info...';
+
+      try {
+        const [nflState, league] = await Promise.all([
+          fetchJSON(`${BASE_URL}/state/nfl`),
+          fetchJSON(`${BASE_URL}/league/${LEAGUE_ID}`)
+        ]);
+
+        if (!league || !league.league_id) {
+          throw new Error(`Sleeper returned no league for ID ${LEAGUE_ID}. Check that the ID is right.`);
+        }
+
+        statusEl.textContent = 'Step 2/3: Loading managers & rosters...';
+        const [users, rosters] = await Promise.all([
+          fetchJSON(`${BASE_URL}/league/${LEAGUE_ID}/users`),
+          fetchJSON(`${BASE_URL}/league/${LEAGUE_ID}/rosters`)
+        ]);
+
+        const currentWeek = Math.min(nflState.week || 15, 18);
+        const userMap = {};
+        (users || []).forEach(u => { userMap[u.user_id] = u; });
+
+        const teams = (rosters || []).map(r => {
+          const user = userMap[r.owner_id] || {};
+          const s = r.settings || {};
+          const rawTeamName = (user.metadata && user.metadata.team_name) ? user.metadata.team_name : (user.display_name || `Team ${r.roster_id}`);
+          const realName = getRealName(rawTeamName, user.display_name);
+          return {
+            roster_id: r.roster_id,
+            teamName: rawTeamName,
+            realName,
+            displayLabel: realName !== rawTeamName ? `${rawTeamName} (${realName})` : rawTeamName,
+            avatar: user.avatar ? `https://sleepercdn.com/avatars/thumbs/${user.avatar}` : null,
+            wins: s.wins || 0,
+            losses: s.losses || 0,
+            ties: s.ties || 0,
+            pf: getPts(s.fpts, s.fpts_decimal),
+            pa: getPts(s.fpts_against, s.fpts_against_decimal),
+            moves: s.total_moves || 0,
+            allPlayWins: 0,
+            allPlayGames: 0
+          };
+        });
+
+        const teamByRoster = {};
+        teams.forEach(t => { teamByRoster[t.roster_id] = t; });
+
+        statusEl.textContent = `Step 3/3: Loading Weeks 1–${currentWeek} matchups...`;
+        const weekPromises = [];
+        for (let w = 1; w <= currentWeek; w++) {
+          weekPromises.push(fetchJSON(`${BASE_URL}/league/${LEAGUE_ID}/matchups/${w}`).catch(() => []));
+        }
+        const allMatchupsByWeek = await Promise.all(weekPromises);
+
+        let highestSingle = { val: -1, team: null, week: 0 };
+        let lowestSingle = { val: 9999, team: null, week: 0 };
+        let biggestBlowout = { diff: -1, desc: '', week: 0 };
+        let closestGame = { diff: 9999, desc: '', week: 0 };
+
+        allMatchupsByWeek.forEach((weekGames, idx) => {
+          const wNum = idx + 1;
+          const activeScores = (weekGames || []).filter(m => m.points > 0);
+
+          activeScores.forEach(m => {
+            const t = teamByRoster[m.roster_id];
+            if (!t) return;
+            if (m.points > highestSingle.val) highestSingle = { val: m.points, team: t, week: wNum };
+            if (m.points < lowestSingle.val) lowestSingle = { val: m.points, team: t, week: wNum };
+
+            activeScores.forEach(opp => {
+              if (opp.roster_id === m.roster_id) return;
+              t.allPlayGames++;
+              if (m.points > opp.points) t.allPlayWins++;
+            });
+          });
+
+          const groups = {};
+          activeScores.forEach(m => {
+            if (!m.matchup_id) return;
+            if (!groups[m.matchup_id]) groups[m.matchup_id] = [];
+            groups[m.matchup_id].push(m);
+          });
+          Object.values(groups).forEach(pair => {
+            if (pair.length !== 2) return;
+            const [a, b] = pair;
+            const diff = Math.abs(a.points - b.points);
+            const tA = teamByRoster[a.roster_id]?.realName || 'Team';
+            const tB = teamByRoster[b.roster_id]?.realName || 'Team';
+            if (diff > biggestBlowout.diff) {
+              biggestBlowout = { diff, desc: `${tA} vs ${tB} (${a.points.toFixed(1)}–${b.points.toFixed(1)})`, week: wNum };
+            }
+            if (diff < closestGame.diff && diff > 0) {
+              closestGame = { diff, desc: `${tA} vs ${tB} (${a.points.toFixed(1)}–${b.points.toFixed(1)})`, week: wNum };
+            }
+          });
+        });
+
+        const sortedTeams = [...teams].sort((a, b) => (b.wins - a.wins) || (b.pf - a.pf));
+        const topScorer = [...teams].sort((a, b) => b.pf - a.pf)[0];
+        const totalPts = teams.reduce((sum, t) => sum + t.pf, 0);
+
+        document.getElementById('league-name').textContent = league.name || 'Lazarus League';
+        document.getElementById('league-sub').textContent = `${league.season || ''} Season • ID ${LEAGUE_ID}`;
+        document.getElementById('week-badge').textContent = `Week ${currentWeek}`;
+        document.getElementById('kpi-leader').textContent = sortedTeams[0]?.realName || '—';
+        document.getElementById('kpi-leader-rec').textContent = `${sortedTeams[0]?.wins ?? 0}-${sortedTeams[0]?.losses ?? 0}`;
+        document.getElementById('kpi-top-scorer').textContent = topScorer?.realName || '—';
+        document.getElementById('kpi-top-pts').textContent = topScorer ? `${topScorer.pf.toFixed(1)} PF` : '—';
+        document.getElementById('kpi-total-pts').textContent = totalPts.toFixed(0);
+        document.getElementById('kpi-teams').textContent = `${teams.length} rosters active`;
+        document.getElementById('kpi-grid').style.display = 'grid';
+        document.getElementById('chart-card').style.display = 'block';
+
+        document.getElementById('standings-list').innerHTML = sortedTeams.map((t, i) => `
+          <div class="standing-row">
+            <div class="rank">${i + 1}</div>
+            <div class="avatar">${t.avatar ? `<img src="${t.avatar}" alt="" onerror="this.remove()">` : t.realName.charAt(0)}</div>
+            <div class="team-info">
+              <div class="team-name">${t.teamName}</div>
+              <div class="owner-name">${t.realName}</div>
+            </div>
+            <div class="stats">
+              <div class="record">${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}</div>
+              <div class="pts">${t.pf.toFixed(1)} PF / ${t.pa.toFixed(1)} PA</div>
+            </div>
+          </div>
+        `).join('');
+
+        pointsChartInst = safeChart('pointsChart', pointsChartInst, {
+          type: 'bar',
+          data: {
+            labels: sortedTeams.map(t => t.realName),
+            datasets: [
+              { label: 'Points For', data: sortedTeams.map(t => t.pf), backgroundColor: '#0B3C6D', borderRadius: 4 },
+              { label: 'Points Against', data: sortedTeams.map(t => t.pa), backgroundColor: '#E10E49', borderRadius: 4 }
+            ]
+          },
+          options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+        });
+
+        const mostMoves = [...teams].sort((a, b) => b.moves - a.moves)[0];
+        const hardestSoS = [...teams].sort((a, b) => b.pa - a.pa)[0];
+        const easiestSoS = [...teams].sort((a, b) => a.pa - b.pa)[0];
+        const effBest = [...teams].filter(t => t.wins > 0).sort((a, b) => (a.pf / a.wins) - (b.pf / b.wins))[0];
+
+        teams.forEach(t => {
+          const games = t.wins + t.losses + t.ties;
+          t.expectedWins = t.allPlayGames > 0 ? (t.allPlayWins / t.allPlayGames) * games : t.wins;
+          t.luckDiff = t.wins - t.expectedWins;
+        });
+        const luckiest = [...teams].sort((a, b) => b.luckDiff - a.luckDiff)[0];
+        const unluckiest = [...teams].sort((a, b) => a.luckDiff - b.luckDiff)[0];
+
+        document.getElementById('obscure-list').innerHTML = `
+          <div class="stat-row hot">
+            <div><div class="stat-title">Highest Single-Week Score</div><div class="stat-desc">Season ceiling (Week ${highestSingle.week})</div></div>
+            <div class="stat-right"><div class="stat-val">${highestSingle.val > 0 ? highestSingle.val.toFixed(2) : '—'}</div><div class="stat-who">${highestSingle.team?.realName || '—'}</div></div>
+          </div>
+          <div class="stat-row">
+            <div><div class="stat-title">Lowest Single-Week Score</div><div class="stat-desc">Oof moment (Week ${lowestSingle.week})</div></div>
+            <div class="stat-right"><div class="stat-val">${lowestSingle.val < 9999 ? lowestSingle.val.toFixed(2) : '—'}</div><div class="stat-who">${lowestSingle.team?.realName || '—'}</div></div>
+          </div>
+          <div class="stat-row hot">
+            <div><div class="stat-title">Season Biggest Blowout</div><div class="stat-desc">Wk ${biggestBlowout.week}: ${biggestBlowout.desc}</div></div>
+            <div class="stat-right"><div class="stat-val">+${biggestBlowout.diff > 0 ? biggestBlowout.diff.toFixed(1) : '0'} pts</div><div class="stat-who">Margin</div></div>
+          </div>
+          <div class="stat-row">
+            <div><div class="stat-title">Season Nail-Biter</div><div class="stat-desc">Wk ${closestGame.week}: ${closestGame.desc}</div></div>
+            <div class="stat-right"><div class="stat-val">${closestGame.diff < 9999 ? closestGame.diff.toFixed(2) : '0'} pts</div><div class="stat-who">Margin</div></div>
+          </div>
+          <div class="stat-row">
+            <div><div class="stat-title">Luckiest Manager</div><div class="stat-desc">Actual wins minus All-Play expected wins</div></div>
+            <div class="stat-right"><div class="stat-val">${luckiest ? (luckiest.luckDiff >= 0 ? '+' : '') + luckiest.luckDiff.toFixed(2) : '—'} W</div><div class="stat-who">${luckiest?.realName || '—'}</div></div>
+          </div>
+          <div class="stat-row hot">
+            <div><div class="stat-title">Unluckiest Manager</div><div class="stat-desc">Robbed by the schedule gods</div></div>
+            <div class="stat-right"><div class="stat-val">${unluckiest ? unluckiest.luckDiff.toFixed(2) : '—'} W</div><div class="stat-who">${unluckiest?.realName || '—'}</div></div>
+          </div>
+          <div class="stat-row">
+            <div><div class="stat-title">Hardest Schedule (Most PA)</div><div class="stat-desc">Everyone saves their best week for them</div></div>
+            <div class="stat-right"><div class="stat-val">${hardestSoS ? hardestSoS.pa.toFixed(1) + ' PA' : '—'}</div><div class="stat-who">${hardestSoS?.realName || '—'}</div></div>
+          </div>
+          <div class="stat-row">
+            <div><div class="stat-title">Softest Schedule (Least PA)</div><div class="stat-desc">Cakewalk matchups</div></div>
+            <div class="stat-right"><div class="stat-val">${easiestSoS ? easiestSoS.pa.toFixed(1) + ' PA' : '—'}</div><div class="stat-who">${easiestSoS?.realName || '—'}</div></div>
+          </div>
+          <div class="stat-row">
+            <div><div class="stat-title">Most Efficient (Lowest PF/Win)</div><div class="stat-desc">Wins games ugly</div></div>
+            <div class="stat-right"><div class="stat-val">${effBest ? (effBest.pf / effBest.wins).toFixed(1) + ' / W' : '—'}</div><div class="stat-who">${effBest?.realName || '—'}</div></div>
+          </div>
+          <div class="stat-row">
+            <div><div class="stat-title">Waiver Wire Addict</div><div class="stat-desc">Total roster moves recorded</div></div>
+            <div class="stat-right"><div class="stat-val">${mostMoves?.moves ?? 0}</div><div class="stat-who">${mostMoves?.realName || '—'}</div></div>
+          </div>
+        `;
+
+        document.getElementById('luck-card').style.display = 'block';
+        luckChartInst = safeChart('luckChart', luckChartInst, {
+          type: 'bar',
+          data: {
+            labels: teams.map(t => t.realName),
+            datasets: [
+              { label: 'Actual Wins', data: teams.map(t => t.wins), backgroundColor: '#0B3C6D', borderRadius: 4 },
+              { label: 'Expected (All-Play)', data: teams.map(t => Number(t.expectedWins.toFixed(2))), backgroundColor: '#F59E0B', borderRadius: 4 }
+            ]
+          },
+          options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+        });
+
+        const latestMatchups = allMatchupsByWeek[currentWeek - 1] || [];
+        document.getElementById('matchups-title').textContent = `Week ${currentWeek} Matchups`;
+        const mGroups = {};
+        latestMatchups.forEach(m => {
+          if (!m.matchup_id) return;
+          if (!mGroups[m.matchup_id]) mGroups[m.matchup_id] = [];
+          mGroups[m.matchup_id].push(m);
+        });
+        document.getElementById('matchups-list').innerHTML = Object.values(mGroups).map(pair => {
+          const [t1, t2] = pair;
+          const n1 = teamByRoster[t1?.roster_id]?.displayLabel || `Team ${t1?.roster_id ?? '?'}`;
+          const n2 = teamByRoster[t2?.roster_id]?.displayLabel || `Team ${t2?.roster_id ?? '?'}`;
+          const s1 = Number(t1?.points || 0).toFixed(2);
+          const s2 = Number(t2?.points || 0).toFixed(2);
+          return `
+            <div class="matchup-card">
+              <div class="matchup-team ${Number(s1) > Number(s2) ? 'winner' : ''}"><span>${n1}</span><span>${s1}</span></div>
+              <div class="matchup-vs">VS</div>
+              <div class="matchup-team ${Number(s2) > Number(s1) ? 'winner' : ''}"><span>${n2}</span><span>${s2}</span></div>
+            </div>
+          `;
+        }).join('') || `<p style="font-size:12px;color:var(--muted);">No matchups found for Week ${currentWeek}.</p>`;
+
+        statusEl.style.display = 'none';
+      } catch (err) {
+        statusEl.innerHTML = `
+          <div class="error-box">
+            <strong>Sleeper live fetch failed:</strong> ${err.message}<br>
+            Your <strong>Awards</strong> and <strong>Challenges</strong> tabs still work below. Try opening in Safari/Chrome or tapping Refresh.
+          </div>
+        `;
+      }
+    }
+
+    renderAwards();
+    renderChallenges();
+    loadLeague();
+  </script>
+</body>
+</html>
